@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de @NickSilva - Logs de Víctimas</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #1e1e1e;
+            color: #e0e0e0;
+        }
+        h1 {
+            color: #ff5252;
+            margin-bottom: 20px;
+        }
+        #map {
+            height: 400px;
+            width: 100%;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .logs-container {
+            background: #2d2d2d;
+            border-radius: 8px;
+            padding: 16px;
+            overflow-y: auto;
+            max-height: 300px;
+        }
+        .log-entry {
+            border-bottom: 1px solid #444;
+            padding: 8px 0;
+            font-size: 14px;
+            font-family: monospace;
+        }
+        .live-indicator {
+            color: #4caf50;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <h1> Panel de @NickSilva <span class="live-indicator">● EN VIVO</span></h1>
+    <div id="map"></div>
+    <div class="logs-container" id="logs">
+        <div>Esperando nuevas víctimas...</div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map').setView([20, 0], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        const logsDiv = document.getElementById('logs');
+        const markers = [];
+
+        function addLogEntry(victim) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date(victim.timestamp).toLocaleString();
+            const geoInfo = victim.geolocation && victim.geolocation.latitude
+                ? `📍 ${victim.geolocation.latitude.toFixed(4)}, ${victim.geolocation.longitude.toFixed(4)}`
+                : 'Ubicación no disponible';
+            entry.innerHTML = `<strong>${time}</strong> | IP: ${victim.ip} | ${geoInfo}<br><small>${victim.userAgent}</small>`;
+            logsDiv.prepend(entry);
+        }
+
+        function addMarker(victim) {
+            if (!victim.geolocation || !victim.geolocation.latitude) return;
+            L.marker([victim.geolocation.latitude, victim.geolocation.longitude])
+                .addTo(map)
+                .bindPopup(`<b>IP:</b> ${victim.ip}<br>${new Date(victim.timestamp).toLocaleString()}`);
+        }
+
+        const eventSource = new EventSource('/events');
+        eventSource.onmessage = function(event) {
+            const victim = JSON.parse(event.data);
+            addLogEntry(victim);
+            addMarker(victim);
+        };
+    </script>
+</body>
+</html>
